@@ -1,0 +1,31 @@
+name: build-misugeom
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install pyinstaller PySide6-Essentials openpyxl xlrd
+      - name: Build app (onedir)
+        run: pyinstaller --noconfirm --noconsole --onedir --exclude-module tkinter --name misugeom_manager misugeom_manager.py
+      - name: Build launcher (onefile)
+        run: pyinstaller --noconfirm --noconsole --onefile --name launcher launcher.py
+      - name: Package
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path misugeom_manager.py -Pattern 'APP_VERSION = "(.+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Path release | Out-Null
+          Compress-Archive -Path dist/misugeom_manager -DestinationPath release/app.zip
+          Copy-Item dist/launcher.exe release/launcher.exe
+          Set-Content -Path release/version.txt -Value $v -NoNewline -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: misugeom-release
+          path: release/*
